@@ -1,0 +1,23 @@
+{# One product card – used in the product list and "you may also like" #}
+<article class="card">
+  <a class="card-img" href="{{ url_for('shop.product', product_id=p.id) }}">
+    <img src="{{ url_for('shop.product_image', product_id=p.id) }}" alt="{{ p.name }}" loading="lazy" width="240" height="220">
+  </a>
+  <div class="card-body">
+    <p class="card-cat">{{ p.category }}</p>
+    <h3 class="card-title"><a href="{{ url_for('shop.product', product_id=p.id) }}">{{ p.name }}</a></h3>
+    <p class="card-size">{{ p.size }}</p>
+    <div class="card-foot">
+      <span class="price">{{ p.price_ore | kr }}</span>
+      {% if p.stock > 0 %}
+      <form method="post" action="{{ url_for('shop.add_to_cart', product_id=p.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ request.full_path }}">
+        <button class="btn btn-small" type="submit" aria-label="Lägg {{ p.name }} i varukorgen">Köp</button>
+      </form>
+      {% else %}
+      <span class="out">Slut</span>
+      {% endif %}
+    </div>
+  </div>
+</article>

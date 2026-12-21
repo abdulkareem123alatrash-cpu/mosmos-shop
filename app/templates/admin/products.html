@@ -1,0 +1,27 @@
+{% extends "admin/admin_base.html" %}
+{% block admin_content %}
+<div class="admin-head">
+  <h1>Produkter</h1>
+  <a class="btn" href="{{ url_for('admin.edit_product') }}">+ Ny produkt</a>
+</div>
+
+<table class="table">
+  <thead>
+    <tr><th></th><th>Namn</th><th>Kategori</th><th class="num">Pris</th><th class="num">Lager</th><th>Status</th><th></th></tr>
+  </thead>
+  <tbody>
+    {% for p in products %}
+    <tr class="{% if not p.active %}is-hidden{% endif %}">
+      <td><img src="{{ url_for('shop.product_image', product_id=p.id) }}" alt="" width="44" height="40" class="thumb"></td>
+      <td>{{ p.name }} <span class="muted small">{{ p.size }}</span>
+        {% if not p.image_filename %}<span class="tag tag-warn">Saknar foto</span>{% endif %}</td>
+      <td>{{ p.category }}</td>
+      <td class="num">{{ p.price_ore | kr }}</td>
+      <td class="num {% if p.stock <= 5 %}stock-low{% endif %}">{{ p.stock }}</td>
+      <td>{% if p.active %}<span class="tag tag-ok">Synlig</span>{% else %}<span class="tag">Dold</span>{% endif %}</td>
+      <td><a href="{{ url_for('admin.edit_product', product_id=p.id) }}">Ändra</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

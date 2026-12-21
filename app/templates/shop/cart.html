@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Varukorg – {{ shop_name }}{% endblock %}
+{% block content %}
+<h1>Varukorg</h1>
+
+{% if lines %}
+<div class="cart-layout">
+  <ul class="cart-lines">
+    {% for line in lines %}
+    {% set p = line.product %}
+    <li class="cart-line">
+      <img src="{{ url_for('shop.product_image', product_id=p.id) }}" alt="" width="72" height="66">
+      <div class="cart-line-info">
+        <a href="{{ url_for('shop.product', product_id=p.id) }}">{{ p.name }}</a>
+        <span class="muted small">{{ p.size }} · {{ p.price_ore | kr }}/st</span>
+      </div>
+      <form method="post" action="{{ url_for('shop.update_cart', product_id=p.id) }}" class="qty-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="number" name="antal" value="{{ line.quantity }}" min="0" max="{{ [p.stock, 99] | min }}" aria-label="Antal {{ p.name }}">
+        <button class="btn btn-ghost btn-small" type="submit">Uppdatera</button>
+      </form>
+      <form method="post" action="{{ url_for('shop.update_cart', product_id=p.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="antal" value="0">
+        <button class="link-btn" type="submit" aria-label="Ta bort {{ p.name }}">Ta bort</button>
+      </form>
+      <span class="line-total">{{ line.line_total | kr }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+
+  <aside class="summary">
+    {% if left_for_free > 0 %}
+    <p class="free-hint">Handla för {{ left_for_free | kr }} till så får du fri frakt.</p>
+    {% else %}
+    <p class="free-hint free-yes">Du har fri frakt!</p>
+    {% endif %}
+    <dl>
+      <dt>Delsumma</dt><dd>{{ subtotal | kr }}</dd>
+      <dt>Frakt</dt><dd>{{ 'Gratis' if shipping == 0 else (shipping | kr) }}</dd>
+      <dt class="total">Totalt</dt><dd class="total">{{ total | kr }}</dd>
+    </dl>
+    <p class="muted small">Inkl. moms</p>
+    <a class="btn btn-block" href="{{ url_for('shop.checkout') }}">Till kassan</a>
+    <a class="continue" href="{{ url_for('shop.index') }}">Fortsätt handla</a>
+  </aside>
+</div>
+{% else %}
+<p class="empty">Din varukorg är tom. <a href="{{ url_for('shop.index') }}">Till butiken</a></p>
+{% endif %}
+{% endblock %}

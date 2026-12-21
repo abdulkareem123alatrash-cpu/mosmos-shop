@@ -1,0 +1,45 @@
+{% extends "admin/admin_base.html" %}
+{% block admin_content %}
+<div class="admin-head">
+  <h1>Order #{{ order.id }} {% if order.is_demo %}<span class="tag">demo</span>{% endif %}</h1>
+  <a href="{{ url_for('admin.orders') }}">← Alla ordrar</a>
+</div>
+
+<div class="cart-layout">
+  <div>
+    <table class="table">
+      <thead><tr><th>Produkt</th><th class="num">Antal</th><th class="num">Á-pris</th><th class="num">Summa</th></tr></thead>
+      <tbody>
+        {% for i in items %}
+        <tr><td>{{ i.product_name }}</td><td class="num">{{ i.quantity }}</td>
+            <td class="num">{{ i.unit_price_ore | kr }}</td><td class="num">{{ (i.quantity * i.unit_price_ore) | kr }}</td></tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr><td colspan="3">Frakt</td><td class="num">{{ order.shipping_ore | kr }}</td></tr>
+        <tr class="total"><td colspan="3">Totalt inkl. moms</td><td class="num">{{ order.total_ore | kr }}</td></tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <aside class="summary">
+    <h2>Kund</h2>
+    <p>{{ order.customer_name }}<br>{{ order.address }}<br>{{ order.postal_code }} {{ order.city }}</p>
+    <p>{{ order.email }}{% if order.phone %}<br>{{ order.phone }}{% endif %}</p>
+    <p class="muted small">Lagd {{ order.created_at }} · Betalning: {{ order.payment_method }}
+      {% if order.payment_ref %}({{ order.payment_ref }}){% endif %}<br>
+      Villkor godkända {{ order.accepted_terms_at }}</p>
+
+    <form method="post" class="status-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Status
+        <select name="status">
+          {% for s in statuses %}<option value="{{ s }}" {% if s == order.status %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select>
+      </label>
+      <button class="btn btn-small" type="submit">Spara status</button>
+      <p class="muted small">Avbruten lägger tillbaka varorna i lager.</p>
+    </form>
+  </aside>
+</div>
+{% endblock %}

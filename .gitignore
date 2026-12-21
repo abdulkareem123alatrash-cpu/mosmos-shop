@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# The database, uploaded photos and the secret key live in instance/.
+# They contain customer data and secrets - NEVER commit them.
+instance/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store

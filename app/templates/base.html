@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ shop_name }}{% endblock %}</title>
+  <meta name="description" content="{% block description %}Hudvård, makeup, hårvård och dofter från {{ shop_name }}.{% endblock %}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='46' fill='%23b3475f'/><text x='50' y='66' font-size='46' text-anchor='middle' fill='white' font-family='Georgia'>M</text></svg>">
+</head>
+<body>
+  {% if test_payments %}
+  <div class="test-banner" role="note">
+    Testläge: inga riktiga betalningar tas emot och inga varor skickas.
+  </div>
+  {% endif %}
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="logo" href="{{ url_for('shop.index') }}">MOSMOS<span>SHOP</span></a>
+      <form class="header-search" action="{{ url_for('shop.index') }}" method="get" role="search">
+        <input type="search" name="q" placeholder="Sök produkter…" value="{{ request.args.get('q', '') }}" aria-label="Sök produkter">
+      </form>
+      <nav class="header-nav">
+        <a href="{{ url_for('shop.index') }}">Butik</a>
+        <a class="cart-link" href="{{ url_for('shop.cart') }}">
+          Varukorg{% if cart_count %} <span class="badge">{{ cart_count }}</span>{% endif %}
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap main">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+      <div class="flashes">
+        {% for kind, message in messages %}
+          <p class="flash flash-{{ kind }}" role="status">{{ message }}</p>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div>
+        <p class="logo logo-small">MOSMOS<span>SHOP</span></p>
+        <p class="muted">Fri frakt från 499 kr · Alla priser inkl. moms</p>
+      </div>
+      <nav class="footer-nav">
+        <a href="{{ url_for('pages.terms') }}">Köpvillkor</a>
+        <a href="{{ url_for('pages.privacy') }}">Integritetspolicy</a>
+        <a href="{{ url_for('pages.contact') }}">Kontakt</a>
+      </nav>
+      <p class="muted small">[FYLL I: Företagsnamn] · Org.nr [FYLL I] · [FYLL I: adress]</p>
+    </div>
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

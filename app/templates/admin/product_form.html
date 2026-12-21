@@ -1,0 +1,65 @@
+{% extends "admin/admin_base.html" %}
+{% block admin_content %}
+{# Values come from the submitted form (after an error), the product, or defaults #}
+{% set src = form if form else (product if product else {}) %}
+{% macro val(key, default='') -%}{{ src[key] if src and src[key] is not none else default }}{%- endmacro %}
+{% set price_kr = form.price_kr if form else ((product.price_ore | kr_input) if product else '') %}
+
+<div class="admin-head">
+  <h1>{{ 'Ändra ' ~ product.name if product else 'Ny produkt' }}</h1>
+  <a href="{{ url_for('admin.products') }}">← Alla produkter</a>
+</div>
+
+<form class="product-form" method="post" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="form-grid">
+    <div>
+      <label>Namn <input name="name" required value="{{ val('name') }}"></label>
+      <label>Kategori
+        <input name="category" list="category-list" required value="{{ val('category') }}">
+        <datalist id="category-list">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
+      </label>
+      <div class="two">
+        <label>Pris (kr, inkl. moms) <input name="price_kr" inputmode="decimal" required value="{{ price_kr }}"></label>
+        <label>Lagersaldo <input type="number" name="stock" min="0" required value="{{ val('stock', 0) }}"></label>
+      </div>
+      <label>Storlek <input name="size" placeholder="t.ex. 50 ml" value="{{ val('size') }}"></label>
+      <label>Beskrivning <textarea name="description" rows="4">{{ val('description') }}</textarea></label>
+      <label>Ingredienser (INCI)
+        <textarea name="ingredients" rows="3" placeholder="Aqua, Glycerin, …">{{ val('ingredients') }}</textarea>
+      </label>
+      <p class="muted small">Ingredienslistan ska stämma exakt med förpackningen.</p>
+    </div>
+
+    <div>
+      <div class="img-box">
+        {% if product %}
+        <img src="{{ url_for('shop.product_image', product_id=product.id) }}" alt="" width="240" height="220">
+        {% endif %}
+        <label>Produktfoto (JPG, PNG eller WebP, max 5 MB)
+          <input type="file" name="image" accept="image/jpeg,image/png,image/webp">
+        </label>
+        {% if product and product.image_filename %}
+        <label class="check"><input type="checkbox" name="remove_image" value="1"> Ta bort fotot</label>
+        {% endif %}
+      </div>
+      <fieldset class="placeholder-opts">
+        <legend>Reservbild (visas tills ett foto finns)</legend>
+        <div class="two">
+          <label>Form
+            <select name="shape">
+              {% for s in shapes %}<option value="{{ s }}" {% if val('shape', 'bottle') == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+            </select>
+          </label>
+          <label>Färg <input type="color" name="color" value="{{ val('color', '#d8a7b1') }}"></label>
+        </div>
+      </fieldset>
+      <label class="check">
+        <input type="checkbox" name="active" value="1" {% if (form and form.active == '1') or (not form and (not product or product.active)) %}checked{% endif %}>
+        Visa i butiken
+      </label>
+    </div>
+  </div>
+  <button class="btn" type="submit">Spara</button>
+</form>
+{% endblock %}

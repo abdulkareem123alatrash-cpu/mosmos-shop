@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Kassa – {{ shop_name }}{% endblock %}
+{% block content %}
+<h1>Kassa</h1>
+
+{% if errors %}
+<div class="flash flash-error" role="alert">
+  <strong>Något behöver rättas:</strong>
+  <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<div class="cart-layout">
+  <form class="checkout-form" method="post" action="{{ url_for('shop.checkout') }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <fieldset>
+      <legend>Leveransuppgifter</legend>
+      <label>Namn <input name="customer_name" autocomplete="name" required value="{{ form.customer_name or '' }}"></label>
+      <label>E-post <input type="email" name="email" autocomplete="email" required value="{{ form.email or '' }}"></label>
+      <label>Mobilnummer <span class="muted">(för leveransavisering)</span>
+        <input type="tel" name="phone" autocomplete="tel" value="{{ form.phone or '' }}"></label>
+      <label>Adress <input name="address" autocomplete="street-address" required value="{{ form.address or '' }}"></label>
+      <div class="two">
+        <label>Postnummer <input name="postal_code" autocomplete="postal-code" inputmode="numeric" required value="{{ form.postal_code or '' }}"></label>
+        <label>Ort <input name="city" autocomplete="address-level2" required value="{{ form.city or '' }}"></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Betalning</legend>
+      {% if test_payments %}
+      <p class="test-note">Butiken är i <strong>testläge</strong>. Ingen betalning dras och inga varor skickas.</p>
+      {% else %}
+      <p>Du skickas vidare till vår betalpartner för att betala säkert.</p>
+      {% endif %}
+    </fieldset>
+
+    <label class="check">
+      <input type="checkbox" name="accept_terms" value="yes">
+      <span>Jag har läst och godkänner <a href="{{ url_for('pages.terms') }}" target="_blank">köpvillkoren</a>
+      och <a href="{{ url_for('pages.privacy') }}" target="_blank">integritetspolicyn</a>.</span>
+    </label>
+
+    <button class="btn btn-block" type="submit">
+      {% if test_payments %}Lägg testbeställning{% else %}Gå till betalning{% endif %} · {{ total | kr }}
+    </button>
+  </form>
+
+  <aside class="summary">
+    <h2>Din order</h2>
+    <ul class="mini-lines">
+      {% for line in lines %}
+      <li><span>{{ line.quantity }} × {{ line.product.name }}</span><span>{{ line.line_total | kr }}</span></li>
+      {% endfor %}
+    </ul>
+    <dl>
+      <dt>Delsumma</dt><dd>{{ subtotal | kr }}</dd>
+      <dt>Frakt</dt><dd>{{ 'Gratis' if shipping == 0 else (shipping | kr) }}</dd>
+      <dt class="total">Att betala</dt><dd class="total">{{ total | kr }}</dd>
+    </dl>
+    <p class="muted small">Inkl. moms · 14 dagars ångerrätt</p>
+  </aside>
+</div>
+{% endblock %}

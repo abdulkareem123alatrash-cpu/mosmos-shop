@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Admin – {{ shop_name }}{% endblock %}
+{% block content %}
+<div class="admin-bar">
+  <nav class="admin-nav">
+    <a href="{{ url_for('admin.dashboard') }}" class="{% if request.endpoint == 'admin.dashboard' %}is-on{% endif %}">Dashboard</a>
+    <a href="{{ url_for('admin.orders') }}" class="{% if request.endpoint.startswith('admin.order') %}is-on{% endif %}">Ordrar</a>
+    <a href="{{ url_for('admin.products') }}" class="{% if 'product' in request.endpoint %}is-on{% endif %}">Produkter</a>
+  </nav>
+  <form method="post" action="{{ url_for('admin.logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <span class="muted small">Inloggad som {{ g.admin.username }}</span>
+    <button class="link-btn" type="submit">Logga ut</button>
+  </form>
+</div>
+{% block admin_content %}{% endblock %}
+{% endblock %}

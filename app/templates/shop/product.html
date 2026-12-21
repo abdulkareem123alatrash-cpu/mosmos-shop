@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ p.name }} – {{ shop_name }}{% endblock %}
+{% block description %}{{ p.description[:150] }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ url_for('shop.index') }}">Butik</a> / <a href="{{ url_for('shop.index', kategori=p.category) }}">{{ p.category }}</a></nav>
+
+<div class="product">
+  <div class="product-img">
+    <img src="{{ url_for('shop.product_image', product_id=p.id) }}" alt="{{ p.name }}" width="480" height="440">
+  </div>
+  <div class="product-info">
+    <p class="card-cat">{{ p.category }}</p>
+    <h1>{{ p.name }}</h1>
+    <p class="muted">{{ p.size }}</p>
+    <p class="price price-big">{{ p.price_ore | kr }}</p>
+
+    {% if p.stock > 0 %}
+    <form class="buy" method="post" action="{{ url_for('shop.add_to_cart', product_id=p.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Antal <input type="number" name="antal" value="1" min="1" max="{{ [p.stock, 99] | min }}"></label>
+      <button class="btn" type="submit">Lägg i varukorgen</button>
+    </form>
+    <p class="stock {% if p.stock <= 5 %}stock-low{% endif %}">
+      {% if p.stock <= 5 %}Bara {{ p.stock }} kvar i lager{% else %}I lager{% endif %}
+    </p>
+    {% else %}
+    <p class="stock stock-low">Tillfälligt slut</p>
+    {% endif %}
+
+    <div class="prose">
+      <h2>Beskrivning</h2>
+      <p>{{ p.description }}</p>
+      {% if p.ingredients %}
+      <h2>Ingredienser</h2>
+      <p class="small">{{ p.ingredients }}</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if related %}
+<section class="related">
+  <h2>Mer inom {{ p.category }}</h2>
+  <div class="grid">{% for p in related %}{% include "shop/_card.html" %}{% endfor %}</div>
+</section>
+{% endif %}
+{% endblock %}

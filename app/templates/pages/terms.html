@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Köpvillkor – {{ shop_name }}{% endblock %}
+{% block content %}
+<article class="prose page">
+  <p class="fill-note">Mall – fyll i alla [FYLL I] och läs igenom innan butiken öppnar. Jämför gärna med Konsumentverkets vägledning för e-handel.</p>
+
+  <h1>Köpvillkor</h1>
+  <p class="muted">Gäller från [FYLL I: datum]</p>
+
+  <h2>1. Om oss</h2>
+  <p>{{ shop_name }} drivs av [FYLL I: företagsnamn], organisationsnummer [FYLL I], [FYLL I: adress].
+     E-post: [FYLL I]. Telefon: [FYLL I].</p>
+
+  <h2>2. Priser och betalning</h2>
+  <p>Alla priser anges i svenska kronor inklusive moms. Frakt tillkommer med 49 kr, fri frakt vid köp
+     från 499 kr. Totalpriset visas i kassan innan du slutför köpet. Betalning sker via [FYLL I: betalsätt, t.ex. kort och Klarna].</p>
+
+  <h2>3. Beställning och avtal</h2>
+  <p>Avtalet är ingånget när du har fått en orderbekräftelse via e-post. Vi förbehåller oss rätten att
+     avböja en order, till exempel vid felaktiga priser eller om en vara tagit slut. Du får då pengarna tillbaka.</p>
+
+  <h2>4. Leverans</h2>
+  <p>Vi skickar normalt inom [FYLL I] arbetsdagar med [FYLL I: fraktbolag]. Leveranstiden är vanligtvis
+     [FYLL I] arbetsdagar inom Sverige. Vi levererar endast inom Sverige.</p>
+
+  <h2>5. Ångerrätt</h2>
+  <p>Du har 14 dagars ångerrätt enligt lagen om distansavtal. Ångerfristen börjar dagen efter att du tagit
+     emot varan. Meddela oss via [FYLL I: e-post] eller använd Konsumentverkets standardblankett för ångerrätt.</p>
+  <p><strong>Undantag för hygienprodukter:</strong> Ångerrätten gäller inte förseglade varor som av hälso-
+     eller hygienskäl inte är lämpliga att returnera om förseglingen har brutits efter leveransen.</p>
+  <p>Du står för returfrakten [FYLL I: eller "vi står för returfrakten"]. Vi betalar tillbaka beloppet,
+     inklusive den ursprungliga fraktkostnaden för standardfrakt, senast 14 dagar efter att vi fått ditt
+     meddelande. Vi får vänta med återbetalningen tills vi har fått tillbaka varan.</p>
+
+  <h2>6. Reklamation</h2>
+  <p>Om en vara är felaktig har du rätt att reklamera enligt konsumentköplagen inom tre år från att du
+     tog emot varan. Kontakta oss så snart som möjligt efter att du upptäckt felet, gärna med en bild.</p>
+
+  <h2>7. Tvister</h2>
+  <p>Vi följer Allmänna reklamationsnämndens (ARN) rekommendationer. Du kan också använda EU:s plattform
+     för tvistlösning online.</p>
+
+  <h2>8. Personuppgifter</h2>
+  <p>Läs om hur vi hanterar dina uppgifter i vår <a href="{{ url_for('pages.privacy') }}">integritetspolicy</a>.</p>
+</article>
+{% endblock %}

@@ -1,0 +1,107 @@
+{% extends "admin/admin_base.html" %}
+{% block admin_content %}
+<div class="admin-head">
+  <h1>Försäljning</h1>
+  <nav class="chips" aria-label="Period">
+    {% for n, label in [(7, '7 dagar'), (30, '30 dagar'), (90, '90 dagar'), (365, '1 år')] %}
+    <a class="chip {% if d.days == n %}is-on{% endif %}" href="{{ url_for('admin.dashboard', dagar=n, demo='1' if include_demo else '0') }}">{{ label }}</a>
+    {% endfor %}
+  </nav>
+</div>
+
+{% if has_demo %}
+<p class="demo-note">
+  {% if include_demo %}
+  Visar <strong>demodata</strong> (påhittade testordrar).
+  <a href="{{ url_for('admin.dashboard', dagar=d.days, demo='0') }}">Visa bara riktiga ordrar</a>
+  {% else %}
+  Visar bara riktiga ordrar.
+  <a href="{{ url_for('admin.dashboard', dagar=d.days, demo='1') }}">Visa även demodata</a>
+  {% endif %}
+</p>
+{% endif %}
+
+{% macro delta(value) -%}
+  {% if value is not none %}
+  <span class="delta {{ 'up' if value >= 0 else 'down' }}">{{ '▲' if value >= 0 else '▼' }} {{ value | abs }} %</span>
+  <span class="muted small">mot föregående period</span>
+  {% endif %}
+{%- endmacro %}
+
+<section class="kpis">
+  <div class="kpi"><span class="kpi-label">Omsättning</span><span class="kpi-value">{{ d.kpis.revenue | kr }}</span>{{ delta(d.changes.revenue) }}</div>
+  <div class="kpi"><span class="kpi-label">Ordrar</span><span class="kpi-value">{{ d.kpis.orders }}</span>{{ delta(d.changes.orders) }}</div>
+  <div class="kpi"><span class="kpi-label">Snittorder</span><span class="kpi-value">{{ d.kpis.avg_order | round | int | kr }}</span>{{ delta(d.changes.avg_order) }}</div>
+  <div class="kpi"><span class="kpi-label">Sålda varor</span><span class="kpi-value">{{ d.kpis.units }}</span>{{ delta(d.changes.units) }}</div>
+</section>
+
+{% if d.to_handle %}
+<p class="todo"><a href="{{ url_for('admin.orders', status='ny') }}">{{ d.to_handle }} {{ 'order' if d.to_handle == 1 else 'ordrar' }} väntar på att packas och skickas →</a></p>
+{% endif %}
+
+<section class="panel">
+  <h2>Omsättning per dag</h2>
+  <p class="muted small">{{ d.start }} – {{ d.end }}</p>
+  {% set max_rev = (d.daily | map(attribute='revenue') | max) or 1 %}
+  <div class="columns" role="img" aria-label="Stapeldiagram över omsättning per dag">
+    {% for day in d.daily %}
+    <div class="col" data-tip="{{ day.day }}: {{ day.revenue | kr }} · ordrar: {{ day.orders }}">
+      <span style="height: {{ (100 * day.revenue / max_rev) | round(1) }}%"></span>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="col-axis"><span>{{ d.start }}</span><span>{{ d.end }}</span></div>
+</section>
+
+<div class="two-panels">
+  <section class="panel">
+    <h2>Bästsäljare</h2>
+    {% if d.top_products %}
+    {% set max_p = d.top_products[0].revenue or 1 %}
+    <div class="hbars">
+      {% for p in d.top_products %}
+      <div class="hbar" data-tip="{{ p.name }}: {{ p.units }} st · {{ p.revenue | kr }}">
+        <span class="hbar-label">{{ p.name }}</span>
+        <span class="hbar-track"><span style="width: {{ (100 * p.revenue / max_p) | round(1) }}%"></span></span>
+        <span class="hbar-value">{{ p.revenue | kr }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}<p class="empty">Ingen försäljning under perioden.</p>{% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Per kategori</h2>
+    {% if d.categories %}
+    {% set max_c = d.categories[0].revenue or 1 %}
+    <div class="hbars">
+      {% for c in d.categories %}
+      <div class="hbar" data-tip="{{ c.category }}: {{ c.units }} st · {{ c.revenue | kr }}">
+        <span class="hbar-label">{{ c.category }}</span>
+        <span class="hbar-track"><span style="width: {{ (100 * c.revenue / max_c) | round(1) }}%"></span></span>
+        <span class="hbar-value">{{ c.revenue | kr }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}<p class="empty">Ingen försäljning under perioden.</p>{% endif %}
+  </section>
+</div>
+
+<section class="panel">
+  <h2>Snart slut i lager</h2>
+  {% if d.low_stock %}
+  <ul class="low-stock">
+    {% for p in d.low_stock %}
+    <li><a href="{{ url_for('admin.edit_product', product_id=p.id) }}">{{ p.name }}</a>
+      <span class="stock-low">{{ p.stock }} kvar</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">Alla produkter har mer än 5 i lager.</p>{% endif %}
+</section>
+
+<div class="tooltip" id="tooltip" hidden></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='admin.js') }}"></script>
+{% endblock %}

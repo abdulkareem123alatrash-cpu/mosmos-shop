@@ -1,0 +1,32 @@
+{% extends "admin/admin_base.html" %}
+{% block admin_content %}
+<div class="admin-head"><h1>Ordrar</h1></div>
+
+<nav class="chips" aria-label="Filtrera på status">
+  <a class="chip {% if not status %}is-on{% endif %}" href="{{ url_for('admin.orders') }}">Alla</a>
+  {% for s in statuses %}
+  <a class="chip {% if s == status %}is-on{% endif %}" href="{{ url_for('admin.orders', status=s) }}">{{ s }} ({{ counts.get(s, 0) }})</a>
+  {% endfor %}
+</nav>
+
+{% if orders %}
+<table class="table">
+  <thead><tr><th>Order</th><th>Datum</th><th>Kund</th><th class="num">Varor</th><th class="num">Totalt</th><th>Status</th></tr></thead>
+  <tbody>
+    {% for o in orders %}
+    <tr>
+      <td><a href="{{ url_for('admin.order_detail', order_id=o.id) }}">#{{ o.id }}</a>
+        {% if o.is_demo %}<span class="tag">demo</span>{% endif %}</td>
+      <td>{{ o.created_at[:16] }}</td>
+      <td>{{ o.customer_name }}<br><span class="muted small">{{ o.city }}</span></td>
+      <td class="num">{{ o.units }}</td>
+      <td class="num">{{ o.total_ore | kr }}</td>
+      <td><span class="status status-{{ o.status }}">{{ o.status }}</span></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">Inga ordrar här ännu.</p>
+{% endif %}
+{% endblock %}

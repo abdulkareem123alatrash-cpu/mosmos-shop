@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Tack för din beställning – {{ shop_name }}{% endblock %}
+{% block content %}
+<section class="done">
+  {% if order.status == 'obetald' %}
+  <h1>Din order väntar på betalning</h1>
+  <p>Order #{{ order.id }} är sparad men inte betald än. Kontakta oss om du behöver hjälp.</p>
+  {% else %}
+  <h1>Tack för din beställning, {{ order.customer_name.split(' ')[0] }}!</h1>
+  <p>Ordernummer <strong>#{{ order.id }}</strong>.
+     {% if order.payment_method == 'test' %}Det här var en <strong>testbeställning</strong> – inget skickas.
+     {% else %}Vi skickar en bekräftelse till {{ order.email }}.{% endif %}</p>
+  {% endif %}
+
+  <div class="summary done-summary">
+    <ul class="mini-lines">
+      {% for item in items %}
+      <li><span>{{ item.quantity }} × {{ item.product_name }}</span><span>{{ (item.quantity * item.unit_price_ore) | kr }}</span></li>
+      {% endfor %}
+    </ul>
+    <dl>
+      <dt>Frakt</dt><dd>{{ 'Gratis' if order.shipping_ore == 0 else (order.shipping_ore | kr) }}</dd>
+      <dt class="total">Totalt</dt><dd class="total">{{ order.total_ore | kr }}</dd>
+    </dl>
+    <p class="small muted">Levereras till: {{ order.customer_name }}, {{ order.address }}, {{ order.postal_code }} {{ order.city }}</p>
+  </div>
+  <a class="btn" href="{{ url_for('shop.index') }}">Fortsätt handla</a>
+</section>
+{% endblock %}

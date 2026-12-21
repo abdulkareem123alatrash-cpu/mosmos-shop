@@ -1,0 +1,106 @@
+"""
+MOSMOS SHOP – a full-stack web shop built with Flask and SQLite.
+
+The "application factory" below builds the app. Tests use it to create
+an app with its own temporary database.
+"""
+
+import os
+import secrets
+from pathlib import Path
+
+from flask import Flask, abort, request, session
+
+from . import db
+
+
+def format_kr(ore: int) -> str:
+    """24900 -> '249 kr', 24950 -> '249,50 kr' (Swedish format)."""
+    kronor, rest = divmod(int(ore), 100)
+    whole = f"{kronor:,}".replace(",", "\u00a0")      # non-breaking space as thousands separator
+    return f"{whole} kr" if rest == 0 else f"{whole},{rest:02d} kr"
+
+
+def format_kr_input(ore: int) -> str:
+    """For form fields: 24900 -> '249', 24950 -> '249,50'."""
+    kronor, rest = divmod(int(ore), 100)
+    return str(kronor) if rest == 0 else f"{kronor},{rest:02d}"
+
+
+def load_secret_key(instance_path: Path) -> str:
+    """Use SECRET_KEY from the environment, or create one and keep it in instance/."""
+    if os.environ.get("SECRET_KEY"):
+        return os.environ["SECRET_KEY"]
+    key_file = instance_path / "secret_key"
+    if not key_file.exists():
+        key_file.write_text(secrets.token_hex(32))
+    return key_file.read_text().strip()
+
+
+def create_app(test_config: dict | None = None) -> Flask:
+    app = Flask(__name__, instance_relative_config=True)
+    instance = Path(app.instance_path)
+    instance.mkdir(parents=True, exist_ok=True)
+
+    app.config.update(
+        SHOP_NAME="MOSMOS SHOP",
+        DATABASE=str(instance / "mosmos.db"),
+        UPLOAD_FOLDER=str(instance / "uploads"),
+        MAX_CONTENT_LENGTH=5 * 1024 * 1024,      # uploads up to 5 MB
+        FREE_SHIPPING_FROM_ORE=49900,            # free shipping from 499 kr
+        SHIPPING_ORE=4900,                       # otherwise 49 kr
+        # "test" = no real payment is taken. Change only when a real provider is connected.
+        PAYMENT_PROVIDER=os.environ.get("PAYMENT_PROVIDER", "test"),
+        # Cookies are only sent over HTTPS when the shop runs in production
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=os.environ.get("FLASK_ENV_PRODUCTION") == "1",
+    )
+    if test_config:
+        app.config.update(test_config)
+    if not app.config.get("SECRET_KEY"):
+        app.config["SECRET_KEY"] = load_secret_key(instance)
+    Path(app.config["UPLOAD_FOLDER"]).mkdir(parents=True, exist_ok=True)
+
+    db.init_app(app)
+    app.add_template_filter(format_kr, "kr")
+    app.add_template_filter(format_kr_input, "kr_input")
+
+    # ---------- CSRF protection ----------
+    # Every form carries a secret token; a POST without the right token is refused.
+    # This stops other websites from submitting forms in a visitor's name.
+    def csrf_token() -> str:
+        if "csrf_token" not in session:
+            session["csrf_token"] = secrets.token_hex(16)
+        return session["csrf_token"]
+
+    @app.before_request
+    def check_csrf():
+        if request.method == "POST":
+            sent = request.form.get("csrf_token", "")
+            if not sent or not secrets.compare_digest(sent, session.get("csrf_token", "")):
+                abort(400, "Formuläret har gått ut. Ladda om sidan och försök igen.")
+
+    @app.after_request
+    def security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        return response
+
+    @app.context_processor
+    def template_helpers():
+        cart = session.get("cart", {})
+        return {
+            "csrf_token": csrf_token,
+            "cart_count": sum(cart.values()),
+            "shop_name": app.config["SHOP_NAME"],
+            "test_payments": app.config["PAYMENT_PROVIDER"] == "test",
+        }
+
+    from . import admin, pages, shop
+    app.register_blueprint(shop.bp)
+    app.register_blueprint(pages.bp)
+    app.register_blueprint(admin.bp)
+
+    return app
