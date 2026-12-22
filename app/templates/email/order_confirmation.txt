@@ -1,0 +1,32 @@
+Hej {{ order.customer_name.split(' ')[0] }}!
+
+Tack för din beställning hos {{ shop_name }}. Här är din orderbekräftelse.
+
+Ordernummer: {{ order.id }}
+Datum: {{ order.created_at[:16] }}
+
+{% for i in items -%}
+{{ i.quantity }} x {{ i.product_name }}  {{ (i.quantity * i.unit_price_ore) | kr }}
+{% endfor %}
+Frakt: {{ 'Gratis' if order.shipping_ore == 0 else (order.shipping_ore | kr) }}
+Totalt: {{ order.total_ore | kr }}
+Varav moms (25 %): {{ vat | kr }}
+
+Betalning: {{ 'Testbeställning, ingen betalning har dragits' if order.payment_method == 'test' else 'Betald' }}
+
+Leveransadress:
+{{ order.customer_name }}
+{{ order.address }}
+{{ order.postal_code }} {{ order.city }}
+
+Ångerrätt
+Du har 14 dagars ångerrätt från dagen efter att du tagit emot varorna. Ångerrätten gäller inte förseglade hygienprodukter om förseglingen har brutits. Kontakta oss om du vill ångra ditt köp.
+
+Köpvillkor: {{ terms_url }}
+Frågor? {{ contact_url }}
+
+Varma hälsningar,
+{{ shop_name }}
+
+{{ company.name }}, org.nr {{ company.org_nr }}
+{{ company.address }}

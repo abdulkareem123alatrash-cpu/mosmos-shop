@@ -1,0 +1,15 @@
+Ny order #{{ order.id }} i {{ shop_name }}!
+
+Kund: {{ order.customer_name }} ({{ order.email }}{% if order.phone %}, {{ order.phone }}{% endif %})
+Totalt: {{ order.total_ore | kr }}
+Betalning: {{ order.payment_method }}{% if order.payment_ref %} ({{ order.payment_ref }}){% endif %}
+
+{% for i in items -%}
+{{ i.quantity }} x {{ i.product_name }}
+{% endfor %}
+Leverans till:
+{{ order.customer_name }}
+{{ order.address }}
+{{ order.postal_code }} {{ order.city }}
+
+Öppna ordern: {{ admin_url }}

@@ -72,8 +72,23 @@ def create_app(test_config: dict | None = None) -> Flask:
         MAX_CONTENT_LENGTH=5 * 1024 * 1024,      # uploads up to 5 MB
         FREE_SHIPPING_FROM_ORE=49900,            # free shipping from 499 kr
         SHIPPING_ORE=4900,                       # otherwise 49 kr
-        # "test" = no real payment is taken. Change only when a real provider is connected.
+        # "test" = no real payment is taken. "stripe" = real payments through Stripe Checkout.
         PAYMENT_PROVIDER=os.environ.get("PAYMENT_PROVIDER", "test"),
+        STRIPE_SECRET_KEY=os.environ.get("STRIPE_SECRET_KEY", ""),
+        STRIPE_WEBHOOK_SECRET=os.environ.get("STRIPE_WEBHOOK_SECRET", ""),
+        # E-mail. Without MAIL_SERVER the mails are saved in instance/outbox/ instead.
+        MAIL_SERVER=os.environ.get("MAIL_SERVER", ""),
+        MAIL_PORT=int(os.environ.get("MAIL_PORT", "587")),
+        MAIL_USERNAME=os.environ.get("MAIL_USERNAME", ""),
+        MAIL_PASSWORD=os.environ.get("MAIL_PASSWORD", ""),
+        MAIL_FROM=os.environ.get("MAIL_FROM", "MOSMOS <order@example.com>"),
+        MAIL_REPLY_TO=os.environ.get("MAIL_REPLY_TO", ""),
+        SHOP_OWNER_EMAIL=os.environ.get("SHOP_OWNER_EMAIL", ""),
+        COMPANY={
+            "name": os.environ.get("COMPANY_NAME", "[FYLL I: Företagsnamn]"),
+            "org_nr": os.environ.get("COMPANY_ORG_NR", "[FYLL I]"),
+            "address": os.environ.get("COMPANY_ADDRESS", "[FYLL I: adress]"),
+        },
         # Cookies are only sent over HTTPS when the shop runs in production
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
@@ -85,8 +100,11 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.config["PRODUCTION"] = os.environ.get("FLASK_ENV_PRODUCTION") == "1"
     if test_config:
         app.config.update(test_config)
-    # Safety: on the real internet, the shop can never take orders without real payments
-    if app.config["PRODUCTION"] and app.config["PAYMENT_PROVIDER"] == "test":
+    # Safety: on the real internet, the shop can only take orders when real
+    # payments are fully set up (Stripe key and webhook secret)
+    payments_ready = (app.config["PAYMENT_PROVIDER"] == "stripe"
+                      and app.config["STRIPE_SECRET_KEY"] and app.config["STRIPE_WEBHOOK_SECRET"])
+    if app.config["PRODUCTION"] and not payments_ready:
         app.config["SHOP_OPEN"] = False
     if not app.config.get("SECRET_KEY"):
         app.config["SECRET_KEY"] = load_secret_key(instance)
@@ -107,7 +125,8 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     @app.before_request
     def check_csrf():
-        if request.method == "POST":
+        # Stripe's webhook is protected by Stripe's own signature instead
+        if request.method == "POST" and request.endpoint != "payments.stripe_webhook":
             sent = request.form.get("csrf_token", "")
             if not sent or not secrets.compare_digest(sent, session.get("csrf_token", "")):
                 abort(400, "Formuläret har gått ut. Ladda om sidan och försök igen.")
@@ -136,8 +155,9 @@ def create_app(test_config: dict | None = None) -> Flask:
             "shop_open": app.config["SHOP_OPEN"],
         }
 
-    from . import admin, pages, shop
+    from . import admin, pages, payments, shop
     app.register_blueprint(shop.bp)
+    app.register_blueprint(payments.bp)
     app.register_blueprint(pages.bp)
     app.register_blueprint(admin.bp)
 

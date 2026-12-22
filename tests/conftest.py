@@ -20,6 +20,7 @@ def app(tmp_path):
         "PAYMENT_PROVIDER": "test",
     })
     (tmp_path / "uploads").mkdir(exist_ok=True)
+    app.instance_path = str(tmp_path / "instance")   # test e-mails never touch your real folder
     with app.app_context():
         init_db()
         seed(get_db())

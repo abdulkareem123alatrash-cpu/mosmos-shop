@@ -9,6 +9,7 @@ from flask import (Blueprint, Response, abort, current_app, flash, redirect,
 
 from .db import get_db
 from .images import placeholder_svg
+from .orders import cancel_unpaid
 from .payments import PaymentError, start_payment
 
 bp = Blueprint("shop", __name__)
@@ -287,6 +288,9 @@ def validate_checkout(form) -> tuple[dict, list[str]]:
         errors.append("Fyll i din adress.")
     if not POSTAL_RE.match(data["postal_code"]):
         errors.append("Postnumret ska ha fem siffror, t.ex. 123 45.")
+    else:
+        digits = data["postal_code"].replace(" ", "")
+        data["postal_code"] = f"{digits[:3]} {digits[3:]}"      # always "123 45"
     if len(data["city"]) < 2:
         errors.append("Fyll i ort.")
     if form.get("accept_terms") != "yes":
@@ -348,8 +352,12 @@ def checkout():
     try:
         return redirect(start_payment(db, order_id, total))
     except PaymentError:
-        flash("Betalningen kunde inte startas. Din order är sparad, kontakta oss gärna.", "error")
-        return redirect(url_for("shop.order_done", order_id=order_id))
+        # Release the stock and give the customer their cart back
+        items = cancel_unpaid(db, order_id)
+        session["cart"] = {str(i["product_id"]): i["quantity"] for i in items}
+        flash("Betalningen kunde inte startas just nu. Inga pengar har dragits, "
+              "och dina varor ligger kvar i varukorgen. Försök igen om en stund.", "error")
+        return redirect(url_for("shop.cart"))
 
 
 @bp.route("/order/<int:order_id>")

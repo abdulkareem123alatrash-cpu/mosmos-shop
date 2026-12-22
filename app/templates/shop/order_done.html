@@ -2,14 +2,21 @@
 {% block title %}Tack för din beställning – {{ shop_name }}{% endblock %}
 {% block content %}
 <section class="done">
-  {% if order.status == 'obetald' %}
+  {% if order.status == 'obetald' and request.args.get('betalning') == 'klar' %}
+  <h1>Tack! Vi bekräftar din betalning</h1>
+  <p>Det tar oftast bara några sekunder. Du får en orderbekräftelse till {{ order.email }} så snart betalningen är klar.</p>
+  <p><a href="{{ request.full_path }}">Uppdatera sidan</a></p>
+  {% elif order.status == 'obetald' %}
   <h1>Din order väntar på betalning</h1>
   <p>Order #{{ order.id }} är sparad men inte betald än. Kontakta oss om du behöver hjälp.</p>
+  {% elif order.status == 'avbruten' %}
+  <h1>Ordern är avbruten</h1>
+  <p>Order #{{ order.id }} blev aldrig betald och har avbrutits. Inga pengar har dragits.</p>
   {% else %}
   <h1>Tack för din beställning, {{ order.customer_name.split(' ')[0] }}!</h1>
   <p>Ordernummer <strong>#{{ order.id }}</strong>.
      {% if order.payment_method == 'test' %}Det här var en <strong>testbeställning</strong> – inget skickas.
-     {% else %}Vi skickar en bekräftelse till {{ order.email }}.{% endif %}</p>
+     {% else %}Betalningen är klar och en orderbekräftelse är skickad till {{ order.email }}.{% endif %}</p>
   {% endif %}
 
   <div class="summary done-summary">

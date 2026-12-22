@@ -2,14 +2,19 @@
 
 A web shop for beauty products – skin care, makeup, hair care and fragrances – built from scratch with Python, Flask, SQLite and plain HTML/CSS/JavaScript.
 
-> ⚠️ **Status: test mode.** No real payments are taken yet. See [Before launch](#before-launch).
+> **Status:** payments (Stripe: card, Swish, Klarna) and order e-mails are built and tested. The live shop stays in catalogue mode until Stripe and e-mail are configured. See [Before launch](#before-launch).
 
 ## Features
 
 **For customers**
 - Product list with search, category filter, price filter and sorting (popular, newest, price, name)
 - Product pages with description, ingredients (INCI) and stock status
-- Cart with free-shipping hint, and checkout with validation and acceptance of the terms
+- Price tags with comparison price (kr/l, kr/kg) calculated from the size
+- "Added to cart" panel with *Till kassan*, *Visa varukorgen*, *Fortsätt handla* and *Ångra*
+- Cart with − / + buttons, free-shipping meter, and undo after removing a product
+- Checkout with validation and acceptance of the terms
+- Payment with card, Swish or Klarna through Stripe Checkout
+- Order confirmation e-mail with VAT and withdrawal information, plus a notice to the shop
 - Terms of purchase, privacy policy (GDPR) and contact page
 - Works on phones
 
@@ -26,7 +31,8 @@ A web shop for beauty products – skin care, makeup, hair care and fragrances �
 | Backend | Python 3.12, Flask (application factory, blueprints) |
 | Database | SQLite, plain SQL – no ORM, so every query is visible |
 | Frontend | Jinja templates, CSS, a little JavaScript |
-| Tests | pytest, 32 tests, run in GitHub Actions on every push |
+| Payments | Stripe Checkout (card, Swish, Klarna) with signed webhooks |
+| Tests | pytest, 51 tests (Stripe simulated), run in GitHub Actions on every push |
 
 ```
 app/
@@ -34,7 +40,9 @@ app/
 ├── schema.sql      tables: products, orders, order_items, admins
 ├── db.py           database connection + command-line tools
 ├── shop.py         product list, cart, checkout
-├── payments.py     the payment step (test mode now, real provider later)
+├── payments.py     Stripe Checkout + webhook (and a test mode)
+├── orders.py       mark paid / cancel unpaid (shared by shop, payments, admin)
+├── mail.py         order e-mails (SMTP, or saved to instance/outbox/ locally)
 ├── admin.py        login, products, orders, dashboard
 ├── analytics.py    the SQL behind the dashboard
 ├── images.py       photo upload + drawn placeholder pictures
@@ -81,11 +89,27 @@ pytest -v
 - **Security**: CSRF tokens on every form, parameterised SQL (no SQL injection), hashed passwords, login lockout, uploads checked by file content (not just file name), random file names, no open redirects, security headers, and customers can only see their own orders.
 - **The payment step is isolated** in `payments.py`, so a real provider can be added without touching the rest of the shop. Card details never pass through this server.
 
+## Payments
+
+```
+Checkout ──> order saved as "obetald", stock reserved
+   │
+   └──> Stripe's payment page (card / Swish / Klarna)
+          ├── paid ──────────> webhook ──> order "ny" + confirmation e-mail
+          ├── cancelled ─────> order cancelled, stock released, items back in the cart
+          └── 30 min passed ─> webhook ──> order cancelled, stock released
+```
+
+- **Only Stripe's signed webhook can mark an order as paid.** The success page alone proves nothing.
+- **Idempotent:** Stripe may send the same event twice; the order is marked paid and e-mailed only once.
+- **A late "expired" event never cancels a paid order.**
+- Locally (`PAYMENT_PROVIDER=test`, the default) every order is marked paid at once, and the e-mails are saved in `instance/outbox/` so you can open them.
+
 ## Catalogue mode
 
 With `SHOP_OPEN=0` the shop is in **catalogue mode**: customers can browse every product, but the cart and checkout are closed and a banner says the shop opens soon.
 
-As a safety lock, the shop **can never take orders in production while payments are in test mode** – `FLASK_ENV_PRODUCTION=1` together with `PAYMENT_PROVIDER=test` always means catalogue mode.
+As a safety lock, the shop **can never take orders in production until Stripe is fully set up** – with `FLASK_ENV_PRODUCTION=1` it stays in catalogue mode unless `PAYMENT_PROVIDER=stripe`, `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are all set.
 
 ## Deploy to PythonAnywhere
 
@@ -107,11 +131,13 @@ To update the live shop after a `git push`: open a Bash console, run `cd mosmos-
 
 ## Before launch
 
-The shop is **not ready for real customers** until these are done:
-
-- [ ] **Payments:** connect a payment provider (e.g. Stripe Checkout or Klarna Checkout) in `payments.py`, with a webhook that marks orders as paid. Then set `PAYMENT_PROVIDER`.
-- [ ] **Order confirmation by e-mail** to the customer (required by law for distance sales).
-- [ ] **Fill in every `[FYLL I]`** in the terms, privacy policy, contact page and footer (company name, org. number, address, delivery times). Check them against Konsumentverket's and IMY's guidance.
-- [ ] **Real products:** photos, prices and the exact ingredient lists (INCI) from the packaging. Remove the example products.
-- [ ] **Hosting with HTTPS**, a production server (e.g. gunicorn or waitress instead of `flask run`), `SECRET_KEY` and `FLASK_ENV_PRODUCTION=1` as environment variables, and daily backups of the `instance/` folder (database and photos).
-- [ ] **Company and tax:** registered business (F-skatt), VAT registration, and bookkeeping of sales.
+- [x] Payments with Stripe Checkout (card, Swish, Klarna)
+- [x] Order confirmation by e-mail, with VAT and withdrawal information
+- [ ] **Company:** registered business (F-skatt), VAT registration and bookkeeping
+- [ ] **Stripe account:** verify the company, switch on card, Swish and Klarna under *Settings → Payment methods*, and add a webhook to `https://<your-domain>/betalning/stripe-webhook` with the events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `checkout.session.expired`
+- [ ] **E-mail sending:** an SMTP account on your own domain (e.g. order@yourdomain.se)
+- [ ] **Hosting** that allows outgoing connections to Stripe and your mail server, with HTTPS
+- [ ] Fill in every `[FYLL I]` and the company environment variables
+- [ ] Real products: photos, prices and exact ingredient lists (INCI)
+- [ ] Test a full purchase with Stripe's **test keys** before switching to live keys
+- [ ] Daily backups of the `instance/` folder (database and photos)

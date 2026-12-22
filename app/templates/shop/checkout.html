@@ -31,7 +31,7 @@
       {% if test_payments %}
       <p class="test-note">Butiken är i <strong>testläge</strong>. Ingen betalning dras och inga varor skickas.</p>
       {% else %}
-      <p>Du skickas vidare till vår betalpartner för att betala säkert.</p>
+      <p>Du betalar säkert med kort, Swish eller Klarna på nästa sida, via vår betalpartner Stripe.</p>
       {% endif %}
     </fieldset>
 
@@ -42,7 +42,7 @@
     </label>
 
     <button class="btn btn-block" type="submit">
-      {% if test_payments %}Lägg testbeställning{% else %}Gå till betalning{% endif %} · {{ total | kr }}
+      {% if test_payments %}Lägg testbeställning{% else %}Till betalning{% endif %}, {{ total | kr }}
     </button>
   </form>
 
