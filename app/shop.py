@@ -14,7 +14,7 @@ from .payments import PaymentError, start_payment
 bp = Blueprint("shop", __name__)
 
 CLOSED_MESSAGE = "Webbshopen öppnar snart! Just nu kan du titta på sortimentet."
-SHOP_PAGES = {"shop.cart", "shop.add_to_cart", "shop.update_cart", "shop.checkout"}
+SHOP_PAGES = {"shop.cart", "shop.add_to_cart", "shop.update_cart", "shop.undo_cart", "shop.checkout"}
 
 
 @bp.before_request
@@ -162,9 +162,18 @@ def cart_contents():
 @bp.route("/varukorg")
 def cart():
     lines, subtotal, shipping, total = cart_contents()
-    left_for_free = max(0, current_app.config["FREE_SHIPPING_FROM_ORE"] - subtotal)
-    return render_template("shop/cart.html", lines=lines, subtotal=subtotal,
-                           shipping=shipping, total=total, left_for_free=left_for_free)
+    free_from = current_app.config["FREE_SHIPPING_FROM_ORE"]
+    left_for_free = max(0, free_from - subtotal)
+    progress = min(100, round(100 * subtotal / free_from))
+
+    # Right after a product was removed: offer to undo it
+    removed = None
+    if session.pop("show_removed", False) and session.get("undo", {}).get("kind") == "remove":
+        row = get_db().execute("SELECT name FROM products WHERE id = ?", (session["undo"]["id"],)).fetchone()
+        removed = row["name"] if row else None
+
+    return render_template("shop/cart.html", lines=lines, subtotal=subtotal, shipping=shipping,
+                           total=total, left_for_free=left_for_free, progress=progress, removed=removed)
 
 
 @bp.post("/varukorg/lagg-till/<int:product_id>")
@@ -177,31 +186,91 @@ def add_to_cart(product_id):
     except ValueError:
         quantity = 1
     cart = session.get("cart", {})
-    new_qty = cart.get(str(product_id), 0) + quantity
-    if new_qty > p["stock"]:
+    old_qty = cart.get(str(product_id), 0)
+    new_qty = min(old_qty + quantity, p["stock"], 99)
+    if old_qty + quantity > p["stock"]:
         flash(f"Tyvärr finns bara {p['stock']} st av {p['name']} i lager.", "error")
-        new_qty = p["stock"]
-    else:
-        flash(f"{p['name']} har lagts i varukorgen.", "success")
     if new_qty > 0:
         cart[str(product_id)] = new_qty
     session["cart"] = cart
-    return redirect(safe_next(request.form.get("next")) or url_for("shop.cart"))
+
+    added = new_qty - old_qty
+    if added > 0:
+        # Remember what was just added: the page shows the "added to cart" panel,
+        # and "Ångra" can take exactly this back.
+        session["undo"] = {"kind": "add", "id": product_id, "qty": added}
+        session["show_added"] = True
+    return redirect(safe_next(request.form.get("next")) or url_for("shop.product", product_id=product_id))
 
 
 @bp.post("/varukorg/uppdatera/<int:product_id>")
 def update_cart(product_id):
     cart = session.get("cart", {})
+    old_qty = cart.get(str(product_id), 0)
     try:
         quantity = int(request.form.get("antal", 0))
     except ValueError:
-        quantity = 0
+        quantity = old_qty
     if quantity <= 0:
         cart.pop(str(product_id), None)
+        if old_qty:
+            session["undo"] = {"kind": "remove", "id": product_id, "qty": old_qty}
+            session["show_removed"] = True
     else:
-        cart[str(product_id)] = min(quantity, 99)
+        stock = get_db().execute("SELECT stock FROM products WHERE id = ?", (product_id,)).fetchone()
+        limit = min(99, stock["stock"]) if stock else 0
+        if quantity > limit:
+            flash(f"Det finns bara {limit} st i lager.", "error")
+        cart[str(product_id)] = min(quantity, limit)
     session["cart"] = cart
     return redirect(url_for("shop.cart"))
+
+
+@bp.post("/varukorg/angra")
+def undo_cart():
+    """Undo the last add or remove in the cart."""
+    undo = session.pop("undo", None)
+    session.pop("show_added", None)
+    if undo:
+        cart = session.get("cart", {})
+        key = str(undo["id"])
+        name_row = get_db().execute("SELECT name, stock FROM products WHERE id = ?", (undo["id"],)).fetchone()
+        name = name_row["name"] if name_row else "Varan"
+        if undo["kind"] == "add":
+            left = cart.get(key, 0) - undo["qty"]
+            if left > 0:
+                cart[key] = left
+            else:
+                cart.pop(key, None)
+            flash(f"Ångrat: {name} togs bort ur varukorgen.", "success")
+        else:
+            cart[key] = min(cart.get(key, 0) + undo["qty"], name_row["stock"] if name_row else 0)
+            if cart[key] <= 0:
+                cart.pop(key)
+            flash(f"{name} är tillbaka i varukorgen.", "success")
+        session["cart"] = cart
+    return redirect(safe_next(request.form.get("next")) or url_for("shop.cart"))
+
+
+@bp.app_context_processor
+def added_panel():
+    """Data for the panel that opens after "Lägg i varukorgen"."""
+    if not session.pop("show_added", False):
+        return {"added": None}
+    undo = session.get("undo") or {}
+    lines, subtotal, _shipping, _total = cart_contents()
+    line = next((l for l in lines if l["product"]["id"] == undo.get("id")), None)
+    if line is None:
+        return {"added": None}
+    free_from = current_app.config["FREE_SHIPPING_FROM_ORE"]
+    return {"added": {
+        "product": line["product"],
+        "qty": undo.get("qty", 1),
+        "subtotal": subtotal,
+        "count": sum(l["quantity"] for l in lines),
+        "left_for_free": max(0, free_from - subtotal),
+        "progress": min(100, round(100 * subtotal / free_from)),
+    }}
 
 
 # ---------- Checkout ----------

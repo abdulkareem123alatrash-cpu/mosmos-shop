@@ -1,0 +1,59 @@
+{# Opens after "Lägg i varukorgen": what was added, and what to do next #}
+{% set ap = added.product %}
+<div class="added-backdrop" data-close-panel></div>
+<section class="added" role="dialog" aria-modal="true" aria-labelledby="added-title" id="added-panel">
+  <div class="added-head">
+    <h2 id="added-title">Tillagd i varukorgen</h2>
+    <a class="added-x" href="{{ request.full_path if request.query_string else request.path }}" data-close-panel aria-label="Stäng">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </a>
+  </div>
+
+  <div class="added-item">
+    <span class="added-img">
+      <img src="{{ url_for('shop.product_image', product_id=ap.id, transparent=0 if ap.image_filename else 1) }}" alt="" width="80" height="100">
+    </span>
+    <div>
+      <p class="added-name">{{ ap.name }}</p>
+      <p class="added-meta">{{ ap.size }}</p>
+      <p class="added-price">{{ added.qty }} st, {{ (ap.price_ore * added.qty) | kr }}</p>
+    </div>
+  </div>
+
+  <div class="ship-meter">
+    {% if added.left_for_free > 0 %}
+    <p>Handla för <strong>{{ added.left_for_free | kr }}</strong> till så får du fri frakt.</p>
+    {% else %}
+    <p><strong>Du har fri frakt!</strong></p>
+    {% endif %}
+    <span class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ added.progress }}" aria-label="Kvar till fri frakt"><span style="width: {{ added.progress }}%"></span></span>
+  </div>
+
+  <p class="added-total">Varukorgen: {{ added.count }} {{ 'vara' if added.count == 1 else 'varor' }}, {{ added.subtotal | kr }}</p>
+
+  <div class="added-actions">
+    <a class="btn btn-block" href="{{ url_for('shop.checkout') }}">Till kassan</a>
+    <a class="btn btn-ghost btn-block" href="{{ url_for('shop.cart') }}">Visa varukorgen</a>
+    <div class="added-secondary">
+      <a href="{{ request.full_path if request.query_string else request.path }}" data-close-panel>Fortsätt handla</a>
+      <form method="post" action="{{ url_for('shop.undo_cart') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ request.full_path if request.query_string else request.path }}">
+        <button class="link-btn" type="submit">Ångra</button>
+      </form>
+    </div>
+  </div>
+</section>
+<script>
+  // Close the panel without reloading: the ×, the backdrop, "Fortsätt handla" and Escape
+  (function () {
+    const panel = document.getElementById("added-panel");
+    const close = (event) => {
+      if (event) event.preventDefault();
+      document.querySelectorAll(".added, .added-backdrop").forEach((el) => el.remove());
+    };
+    document.querySelectorAll("[data-close-panel]").forEach((el) => el.addEventListener("click", close));
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") close(); });
+    panel.querySelector(".btn").focus();
+  })();
+</script>

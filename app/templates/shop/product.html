@@ -21,13 +21,18 @@
     <a class="product-cat" href="{{ url_for('shop.index', kategori=p.category) }}">{{ p.category }}</a>
     <h1>{{ p.name }}</h1>
     <p class="product-size">{{ p.size }}</p>
-    <p class="price price-big">{{ p.price_ore | kr }}</p>
+    <div class="pricetag pricetag-big">
+      <span class="price">{{ p.price_ore | kr }}</span>
+      {% set cmp = unit_price(p.price_ore, p.size) %}
+      {% if cmp %}<span class="cmp">Jämförpris {{ cmp }}</span>{% endif %}
+    </div>
 
     {% if not shop_open %}
     <p class="notice">Webbshopen öppnar snart. Har du frågor om produkten? <a href="{{ url_for('pages.contact') }}">Kontakta oss</a>.</p>
     {% elif p.stock > 0 %}
     <form class="buy" method="post" action="{{ url_for('shop.add_to_cart', product_id=p.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ request.path }}">
       <label class="qty"><span class="sr">Antal</span>
         <input type="number" name="antal" value="1" min="1" max="{{ [p.stock, 99] | min }}">
       </label>

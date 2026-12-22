@@ -6,6 +6,7 @@ an app with its own temporary database.
 """
 
 import os
+import re
 import secrets
 from pathlib import Path
 
@@ -19,6 +20,28 @@ def format_kr(ore: int) -> str:
     kronor, rest = divmod(int(ore), 100)
     whole = f"{kronor:,}".replace(",", "\u00a0")      # non-breaking space as thousands separator
     return f"{whole} kr" if rest == 0 else f"{whole},{rest:02d} kr"
+
+
+_SIZE_RE = re.compile(r"^\s*(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(ml|cl|dl|l|g|kg)\s*$", re.IGNORECASE)
+_TO_BASE = {"ml": (0.001, "l"), "cl": (0.01, "l"), "dl": (0.1, "l"), "l": (1, "l"),
+            "g": (0.001, "kg"), "kg": (1, "kg")}
+
+
+def unit_price(price_ore: int, size: str) -> str:
+    """Comparison price (jämförpris) from the size text:
+    249 kr for '50 ml' -> '4 980 kr/l', 349 kr for '9 x 1 g' -> '38 778 kr/kg'.
+    Returns '' when the size cannot be read."""
+    match = _SIZE_RE.match(size or "")
+    if not match:
+        return ""
+    count = int(match.group(1) or 1)
+    amount = float(match.group(2).replace(",", ".")) * count
+    factor, unit = _TO_BASE[match.group(3).lower()]
+    base_amount = amount * factor
+    if base_amount <= 0:
+        return ""
+    per_unit_kr = round(price_ore / 100 / base_amount)
+    return f"{per_unit_kr:,}".replace(",", "\u00a0") + f" kr/{unit}"
 
 
 def format_kr_input(ore: int) -> str:
@@ -72,6 +95,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     db.init_app(app)
     app.add_template_filter(format_kr, "kr")
     app.add_template_filter(format_kr_input, "kr_input")
+    app.add_template_global(unit_price, "unit_price")
 
     # ---------- CSRF protection ----------
     # Every form carries a secret token; a POST without the right token is refused.

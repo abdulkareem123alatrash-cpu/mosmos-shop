@@ -166,3 +166,52 @@ def test_production_with_test_payments_is_always_closed(tmp_path, monkeypatch):
     app = create_app({"SECRET_KEY": "x", "DATABASE": str(tmp_path / "db"),
                       "UPLOAD_FOLDER": str(tmp_path / "up"), "PAYMENT_PROVIDER": "test"})
     assert app.config["SHOP_OPEN"] is False
+
+
+# ---------- Added-to-cart panel, undo and comparison price ----------
+
+def test_panel_opens_after_adding(client, post):
+    response = post("/varukorg/lagg-till/1", {"next": "/"})
+    assert response.location.endswith("/")
+    html = client.get("/").get_data(as_text=True)
+    assert "Tillagd i varukorgen" in html
+    assert "Till kassan" in html and "Fortsätt handla" in html and "Ångra" in html
+    # The panel shows once, not on the next page view
+    assert "Tillagd i varukorgen" not in client.get("/").get_data(as_text=True)
+
+
+def test_undo_add(client, post):
+    post("/varukorg/lagg-till/1", {"antal": "1"})
+    post("/varukorg/lagg-till/1", {"antal": "2"})        # 3 in the cart
+    post("/varukorg/angra")                               # undo the last "+2"
+    with client.session_transaction() as session:
+        assert session["cart"]["1"] == 1
+
+
+def test_undo_remove(client, post):
+    post("/varukorg/lagg-till/1", {"antal": "2"})
+    post("/varukorg/uppdatera/1", {"antal": "0"})
+    html = client.get("/varukorg").get_data(as_text=True)
+    assert "togs bort ur varukorgen" in html
+    post("/varukorg/angra")
+    with client.session_transaction() as session:
+        assert session["cart"]["1"] == 2
+
+
+def test_stepper_cannot_go_above_stock(app, client, post):
+    execute(app, "UPDATE products SET stock = 2 WHERE id = 1")
+    post("/varukorg/lagg-till/1")
+    post("/varukorg/uppdatera/1", {"antal": "5"})
+    with client.session_transaction() as session:
+        assert session["cart"]["1"] == 2
+
+
+def test_comparison_price():
+    from app import unit_price
+    assert unit_price(24900, "50 ml") == "4\u00a0980 kr/l"
+    assert unit_price(34900, "9 x 1 g") == "38\u00a0778 kr/kg"
+    assert unit_price(9900, "1 st") == ""
+
+
+def test_comparison_price_is_shown(client):
+    assert "Jämförpris" in client.get("/").get_data(as_text=True)

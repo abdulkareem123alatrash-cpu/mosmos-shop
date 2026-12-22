@@ -6,22 +6,23 @@
     {% else %}
     <img class="ph" src="{{ url_for('shop.product_image', product_id=p.id, transparent=1) }}" alt="" loading="lazy" width="240" height="220">
     {% endif %}
+    {% if p.stock == 0 %}<span class="tag-on-image">Slut i lager</span>
+    {% elif p.stock <= 5 %}<span class="tag-on-image">Få kvar</span>{% endif %}
   </a>
   <div class="card-body">
     <h3 class="card-title"><a href="{{ url_for('shop.product', product_id=p.id) }}">{{ p.name }}</a></h3>
     <p class="card-meta">{{ p.size }}</p>
-    <div class="card-foot">
+    <div class="pricetag">
       <span class="price">{{ p.price_ore | kr }}</span>
-      {% if not shop_open %}
-      {% elif p.stock > 0 %}
-      <form method="post" action="{{ url_for('shop.add_to_cart', product_id=p.id) }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input type="hidden" name="next" value="{{ request.full_path }}">
-        <button class="add" type="submit" aria-label="Lägg {{ p.name }} i varukorgen">Lägg i korgen</button>
-      </form>
-      {% else %}
-      <span class="out">Slut i lager</span>
-      {% endif %}
+      {% set cmp = unit_price(p.price_ore, p.size) %}
+      {% if cmp %}<span class="cmp">Jämförpris {{ cmp }}</span>{% endif %}
     </div>
+    {% if shop_open and p.stock > 0 %}
+    <form class="card-buy" method="post" action="{{ url_for('shop.add_to_cart', product_id=p.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ request.full_path }}">
+      <button class="btn btn-ghost btn-small btn-block" type="submit" aria-label="Lägg {{ p.name }} i varukorgen">Lägg i varukorgen</button>
+    </form>
+    {% endif %}
   </div>
 </article>
