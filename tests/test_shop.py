@@ -143,3 +143,26 @@ def test_price_comes_from_database_not_browser(app, client, post):
 def test_placeholder_image_rejects_bad_colour():
     svg = placeholder_svg("jar", '"/><script>alert(1)</script>')
     assert "<script>" not in svg
+
+
+# ---------- Catalogue mode ----------
+
+def test_catalogue_mode_closes_cart_and_checkout(app, client, post):
+    app.config["SHOP_OPEN"] = False
+    html = client.get("/").get_data(as_text=True)
+    assert "öppnar snart" in html
+    assert "Köp</button>" not in html
+    assert post("/varukorg/lagg-till/1").status_code == 302
+    with client.session_transaction() as session:
+        assert not session.get("cart")
+    assert client.get("/kassa").status_code == 302
+    assert client.get("/produkt/1").status_code == 200       # browsing still works
+
+
+def test_production_with_test_payments_is_always_closed(tmp_path, monkeypatch):
+    from app import create_app
+    monkeypatch.setenv("FLASK_ENV_PRODUCTION", "1")
+    monkeypatch.setenv("SHOP_OPEN", "1")
+    app = create_app({"SECRET_KEY": "x", "DATABASE": str(tmp_path / "db"),
+                      "UPLOAD_FOLDER": str(tmp_path / "up"), "PAYMENT_PROVIDER": "test"})
+    assert app.config["SHOP_OPEN"] is False

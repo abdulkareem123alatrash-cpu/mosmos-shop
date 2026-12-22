@@ -1,25 +1,59 @@
 {% extends "base.html" %}
+{% set filtering = q or category or min_kr or max_kr %}
+{% block title %}{{ category ~ ' – ' if category else '' }}{{ shop_name }}{% endblock %}
 {% block content %}
-{% if not q and not category and not min_kr and not max_kr %}
+
+{% if not filtering %}
 <section class="hero">
-  <h1>Skönhet som känns bra</h1>
-  <p>Hudvård, makeup, hårvård och dofter – fri frakt från 499 kr.</p>
+  <div class="hero-text">
+    <h1>Skönhet som känns lika bra som den ser ut</h1>
+    <p>Hudvård, makeup, hår och dofter, utvalda för din vardag och dina speciella kvällar.</p>
+    <div class="hero-actions">
+      <a class="btn" href="#produkter">Se alla produkter</a>
+      {% if category_tiles %}<a class="btn btn-ghost" href="{{ url_for('shop.index', kategori=category_tiles[0].category) }}">{{ category_tiles[0].category }}</a>{% endif %}
+    </div>
+  </div>
+
+  <div class="mirror" aria-hidden="true">
+    {% if hero_products and hero_products[0].image_filename %}
+      <img class="mirror-photo" src="{{ url_for('shop.product_image', product_id=hero_products[0].id) }}" alt="">
+    {% else %}
+      {% for hp in hero_products %}
+      <img class="mirror-item mirror-item-{{ loop.index }}" src="{{ url_for('shop.product_image', product_id=hp.id, transparent=1) }}" alt="">
+      {% endfor %}
+    {% endif %}
+  </div>
+</section>
+
+{% if category_tiles %}
+<section class="categories" aria-labelledby="cat-heading">
+  <h2 id="cat-heading">Handla efter kategori</h2>
+  <div class="cat-row">
+    {% for t in category_tiles %}
+    <a class="cat" href="{{ url_for('shop.index', kategori=t.category) }}">
+      <span class="cat-arch"><img src="{{ url_for('shop.product_image', product_id=t.product_id, transparent=1) }}" alt="" loading="lazy" width="240" height="220"></span>
+      <span class="cat-name">{{ t.category }}</span>
+    </a>
+    {% endfor %}
+  </div>
 </section>
 {% endif %}
+{% endif %}
 
-<form class="filters" method="get" action="{{ url_for('shop.index') }}">
-  {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
-  {% set keep = {'q': q or None, 'min': min_kr or None, 'max': max_kr or None, 'sortera': sort if sort != 'popular' else None} %}
-  <nav class="chips" aria-label="Kategori">
-    <a class="chip {% if not category %}is-on{% endif %}" href="{{ url_for('shop.index', **keep) }}">Alla</a>
-    {% for c in categories %}
-    <a class="chip {% if c == category %}is-on{% endif %}" href="{{ url_for('shop.index', kategori=c, **keep) }}">{{ c }}</a>
-    {% endfor %}
-  </nav>
-  <div class="filter-row">
+<section id="produkter" class="listing">
+  <div class="listing-head">
+    <h1 class="listing-title">
+      {% if q %}Sökresultat för ”{{ q }}”{% elif category %}{{ category }}{% else %}Alla produkter{% endif %}
+    </h1>
+    <p class="listing-count">{{ products | length }} produkt{{ '' if products | length == 1 else 'er' }}
+      {% if filtering %}<a href="{{ url_for('shop.index') }}#produkter">Rensa filter</a>{% endif %}</p>
+  </div>
+
+  <form class="toolbar" method="get" action="{{ url_for('shop.index') }}#produkter">
+    {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
     {% if category %}<input type="hidden" name="kategori" value="{{ category }}">{% endif %}
-    <label>Pris från <input type="number" name="min" min="0" value="{{ min_kr }}" inputmode="numeric"> kr</label>
-    <label>till <input type="number" name="max" min="0" value="{{ max_kr }}" inputmode="numeric"> kr</label>
+    <label>Pris från <input type="number" name="min" min="0" value="{{ min_kr }}" inputmode="numeric" placeholder="0"> kr</label>
+    <label>till <input type="number" name="max" min="0" value="{{ max_kr }}" inputmode="numeric" placeholder="999"> kr</label>
     <label>Sortera
       <select name="sortera">
         {% for key, (label, _sql) in sort_options.items() %}
@@ -28,20 +62,17 @@
       </select>
     </label>
     <button class="btn btn-ghost btn-small" type="submit">Visa</button>
+  </form>
+
+  {% if products %}
+  <div class="grid">
+    {% for p in products %}{% include "shop/_card.html" %}{% endfor %}
   </div>
-</form>
-
-<p class="result-info">
-  {{ products | length }} produkt{{ '' if products | length == 1 else 'er' }}
-  {% if q %} för ”{{ q }}”{% endif %}
-  {% if q or category or min_kr or max_kr %} · <a href="{{ url_for('shop.index') }}">Rensa filter</a>{% endif %}
-</p>
-
-{% if products %}
-<div class="grid">
-  {% for p in products %}{% include "shop/_card.html" %}{% endfor %}
-</div>
-{% else %}
-<p class="empty">Inga produkter matchade din sökning. <a href="{{ url_for('shop.index') }}">Visa alla produkter</a></p>
-{% endif %}
+  {% else %}
+  <div class="empty">
+    <p>Inga produkter matchade din sökning.</p>
+    <a class="btn btn-ghost" href="{{ url_for('shop.index') }}#produkter">Visa alla produkter</a>
+  </div>
+  {% endif %}
+</section>
 {% endblock %}

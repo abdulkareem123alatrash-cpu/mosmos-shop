@@ -1,22 +1,26 @@
-{# One product card – used in the product list and "you may also like" #}
+{# One product card – used in the product list and "more in this category" #}
 <article class="card">
-  <a class="card-img" href="{{ url_for('shop.product', product_id=p.id) }}">
-    <img src="{{ url_for('shop.product_image', product_id=p.id) }}" alt="{{ p.name }}" loading="lazy" width="240" height="220">
+  <a class="arch" href="{{ url_for('shop.product', product_id=p.id) }}" tabindex="-1" aria-hidden="true">
+    {% if p.image_filename %}
+    <img src="{{ url_for('shop.product_image', product_id=p.id) }}" alt="" loading="lazy" width="240" height="300">
+    {% else %}
+    <img class="ph" src="{{ url_for('shop.product_image', product_id=p.id, transparent=1) }}" alt="" loading="lazy" width="240" height="220">
+    {% endif %}
   </a>
   <div class="card-body">
-    <p class="card-cat">{{ p.category }}</p>
     <h3 class="card-title"><a href="{{ url_for('shop.product', product_id=p.id) }}">{{ p.name }}</a></h3>
-    <p class="card-size">{{ p.size }}</p>
+    <p class="card-meta">{{ p.size }}</p>
     <div class="card-foot">
       <span class="price">{{ p.price_ore | kr }}</span>
-      {% if p.stock > 0 %}
+      {% if not shop_open %}
+      {% elif p.stock > 0 %}
       <form method="post" action="{{ url_for('shop.add_to_cart', product_id=p.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="next" value="{{ request.full_path }}">
-        <button class="btn btn-small" type="submit" aria-label="Lägg {{ p.name }} i varukorgen">Köp</button>
+        <button class="add" type="submit" aria-label="Lägg {{ p.name }} i varukorgen">Lägg i korgen</button>
       </form>
       {% else %}
-      <span class="out">Slut</span>
+      <span class="out">Slut i lager</span>
       {% endif %}
     </div>
   </div>

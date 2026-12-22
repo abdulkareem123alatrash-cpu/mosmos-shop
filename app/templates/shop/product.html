@@ -2,45 +2,68 @@
 {% block title %}{{ p.name }} – {{ shop_name }}{% endblock %}
 {% block description %}{{ p.description[:150] }}{% endblock %}
 {% block content %}
-<nav class="crumbs"><a href="{{ url_for('shop.index') }}">Butik</a> / <a href="{{ url_for('shop.index', kategori=p.category) }}">{{ p.category }}</a></nav>
+<nav class="crumbs" aria-label="Du är här">
+  <a href="{{ url_for('shop.index') }}">Butik</a>
+  <span aria-hidden="true">/</span>
+  <a href="{{ url_for('shop.index', kategori=p.category) }}">{{ p.category }}</a>
+</nav>
 
 <div class="product">
-  <div class="product-img">
-    <img src="{{ url_for('shop.product_image', product_id=p.id) }}" alt="{{ p.name }}" width="480" height="440">
+  <div class="arch arch-large">
+    {% if p.image_filename %}
+    <img src="{{ url_for('shop.product_image', product_id=p.id) }}" alt="{{ p.name }}" width="480" height="600">
+    {% else %}
+    <img class="ph" src="{{ url_for('shop.product_image', product_id=p.id, transparent=1) }}" alt="{{ p.name }}" width="480" height="440">
+    {% endif %}
   </div>
+
   <div class="product-info">
-    <p class="card-cat">{{ p.category }}</p>
+    <a class="product-cat" href="{{ url_for('shop.index', kategori=p.category) }}">{{ p.category }}</a>
     <h1>{{ p.name }}</h1>
-    <p class="muted">{{ p.size }}</p>
+    <p class="product-size">{{ p.size }}</p>
     <p class="price price-big">{{ p.price_ore | kr }}</p>
 
-    {% if p.stock > 0 %}
+    {% if not shop_open %}
+    <p class="notice">Webbshopen öppnar snart. Har du frågor om produkten? <a href="{{ url_for('pages.contact') }}">Kontakta oss</a>.</p>
+    {% elif p.stock > 0 %}
     <form class="buy" method="post" action="{{ url_for('shop.add_to_cart', product_id=p.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label>Antal <input type="number" name="antal" value="1" min="1" max="{{ [p.stock, 99] | min }}"></label>
-      <button class="btn" type="submit">Lägg i varukorgen</button>
+      <label class="qty"><span class="sr">Antal</span>
+        <input type="number" name="antal" value="1" min="1" max="{{ [p.stock, 99] | min }}">
+      </label>
+      <button class="btn btn-wide" type="submit">Lägg i varukorgen</button>
     </form>
     <p class="stock {% if p.stock <= 5 %}stock-low{% endif %}">
-      {% if p.stock <= 5 %}Bara {{ p.stock }} kvar i lager{% else %}I lager{% endif %}
+      {% if p.stock <= 5 %}Bara {{ p.stock }} kvar i lager{% else %}I lager, skickas inom kort{% endif %}
     </p>
     {% else %}
     <p class="stock stock-low">Tillfälligt slut</p>
     {% endif %}
 
-    <div class="prose">
-      <h2>Beskrivning</h2>
-      <p>{{ p.description }}</p>
+    <ul class="perks">
+      <li>Fri frakt från 499 kr</li>
+      <li>14 dagars ångerrätt på oöppnade varor</li>
+    </ul>
+
+    <div class="details">
+      <p class="lead">{{ p.description }}</p>
       {% if p.ingredients %}
-      <h2>Ingredienser</h2>
-      <p class="small">{{ p.ingredients }}</p>
+      <details>
+        <summary>Ingredienser</summary>
+        <p class="small">{{ p.ingredients }}</p>
+      </details>
       {% endif %}
+      <details>
+        <summary>Leverans och retur</summary>
+        <p class="small">Fri frakt när du handlar för 499 kr eller mer, annars 49 kr. Läs mer i våra <a href="{{ url_for('pages.terms') }}">köpvillkor</a>.</p>
+      </details>
     </div>
   </div>
 </div>
 
 {% if related %}
 <section class="related">
-  <h2>Mer inom {{ p.category }}</h2>
+  <h2>Mer inom {{ p.category | lower }}</h2>
   <div class="grid">{% for p in related %}{% include "shop/_card.html" %}{% endfor %}</div>
 </section>
 {% endif %}

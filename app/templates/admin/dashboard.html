@@ -36,7 +36,7 @@
 </section>
 
 {% if d.to_handle %}
-<p class="todo"><a href="{{ url_for('admin.orders', status='ny') }}">{{ d.to_handle }} {{ 'order' if d.to_handle == 1 else 'ordrar' }} väntar på att packas och skickas →</a></p>
+<p class="todo"><a href="{{ url_for('admin.orders', status='ny') }}">{{ d.to_handle }} {{ 'order' if d.to_handle == 1 else 'ordrar' }} väntar på att packas och skickas</a></p>
 {% endif %}
 
 <section class="panel">

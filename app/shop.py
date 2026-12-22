@@ -13,6 +13,17 @@ from .payments import PaymentError, start_payment
 
 bp = Blueprint("shop", __name__)
 
+CLOSED_MESSAGE = "Webbshopen öppnar snart! Just nu kan du titta på sortimentet."
+SHOP_PAGES = {"shop.cart", "shop.add_to_cart", "shop.update_cart", "shop.checkout"}
+
+
+@bp.before_request
+def catalogue_mode():
+    """In catalogue mode the cart and checkout are closed."""
+    if not current_app.config["SHOP_OPEN"] and request.endpoint in SHOP_PAGES:
+        flash(CLOSED_MESSAGE, "error")
+        return redirect(url_for("shop.index"))
+
 SORT_OPTIONS = {
     "popular":    ("Populärast", "sold DESC, p.name"),
     "newest":     ("Nyast", "p.created_at DESC, p.id DESC"),
@@ -75,7 +86,20 @@ def index():
     categories = [r["category"] for r in db.execute(
         "SELECT DISTINCT category FROM products WHERE active = 1 ORDER BY category")]
 
+    # For the start page: one product picture per category, and three for the hero
+    category_tiles = db.execute("""
+        SELECT category, MIN(id) AS product_id, COUNT(*) AS n
+        FROM products WHERE active = 1
+        GROUP BY category ORDER BY category
+    """).fetchall()
+    hero_products = db.execute("""
+        SELECT * FROM products WHERE active = 1
+        ORDER BY (image_filename IS NULL), (shape = 'perfume') DESC, (shape = 'jar') DESC, id
+        LIMIT 3
+    """).fetchall()
+
     return render_template("shop/index.html", products=products, categories=categories,
+                           category_tiles=category_tiles, hero_products=hero_products,
                            q=q, category=category, sort=sort, sort_options=SORT_OPTIONS,
                            min_kr=request.args.get("min", ""), max_kr=request.args.get("max", ""))
 
@@ -100,7 +124,8 @@ def product_image(product_id):
     if p["image_filename"]:
         return send_from_directory(current_app.config["UPLOAD_FOLDER"], Path(p["image_filename"]).name,
                                    max_age=3600)
-    return Response(placeholder_svg(p["shape"], p["color"]), mimetype="image/svg+xml",
+    transparent = request.args.get("transparent") == "1"
+    return Response(placeholder_svg(p["shape"], p["color"], transparent), mimetype="image/svg+xml",
                     headers={"Cache-Control": "public, max-age=3600"})
 
 

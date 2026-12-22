@@ -82,7 +82,10 @@ SHAPES = {
 }
 
 
-def placeholder_svg(shape: str, color: str) -> str:
+BG = "#F4ECF2"   # lilac mist – the same colour as the arched image frames
+
+
+def placeholder_svg(shape: str, color: str, transparent: bool = False) -> str:
     # Only allow a plain #rrggbb colour, so nothing else can be injected into the SVG
     if not (len(color) == 7 and color.startswith("#")
             and all(ch in "0123456789abcdefABCDEF" for ch in color[1:])):
@@ -90,7 +93,7 @@ def placeholder_svg(shape: str, color: str) -> str:
     body = SHAPES.get(shape, SHAPES["bottle"]).format(c=color)
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 220">'
-        '<rect width="240" height="220" fill="#faf5f2"/>'
-        '<ellipse cx="120" cy="190" rx="70" ry="8" fill="#000" opacity=".06"/>'
+        + ("" if transparent else f'<rect width="240" height="220" fill="{BG}"/>')
+        + '<ellipse cx="120" cy="190" rx="70" ry="8" fill="#2E1A2B" opacity=".07"/>'
         f"{body}</svg>"
     )

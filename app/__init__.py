@@ -56,8 +56,15 @@ def create_app(test_config: dict | None = None) -> Flask:
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=os.environ.get("FLASK_ENV_PRODUCTION") == "1",
     )
+    # Is the shop open for orders? "0" = catalogue mode: customers can browse,
+    # but the cart and checkout are closed.
+    app.config["SHOP_OPEN"] = os.environ.get("SHOP_OPEN", "1") == "1"
+    app.config["PRODUCTION"] = os.environ.get("FLASK_ENV_PRODUCTION") == "1"
     if test_config:
         app.config.update(test_config)
+    # Safety: on the real internet, the shop can never take orders without real payments
+    if app.config["PRODUCTION"] and app.config["PAYMENT_PROVIDER"] == "test":
+        app.config["SHOP_OPEN"] = False
     if not app.config.get("SECRET_KEY"):
         app.config["SECRET_KEY"] = load_secret_key(instance)
     Path(app.config["UPLOAD_FOLDER"]).mkdir(parents=True, exist_ok=True)
@@ -91,11 +98,18 @@ def create_app(test_config: dict | None = None) -> Flask:
     @app.context_processor
     def template_helpers():
         cart = session.get("cart", {})
+        try:
+            nav_categories = [r[0] for r in db.get_db().execute(
+                "SELECT DISTINCT category FROM products WHERE active = 1 ORDER BY category")]
+        except Exception:      # e.g. before the database has been created
+            nav_categories = []
         return {
+            "nav_categories": nav_categories,
             "csrf_token": csrf_token,
             "cart_count": sum(cart.values()),
             "shop_name": app.config["SHOP_NAME"],
             "test_payments": app.config["PAYMENT_PROVIDER"] == "test",
+            "shop_open": app.config["SHOP_OPEN"],
         }
 
     from . import admin, pages, shop
